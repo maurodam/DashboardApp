@@ -1,7 +1,6 @@
 import { Component, HostListener, OnInit } from '@angular/core';
-import { Elements } from '../../models/models';
+import { Elements, SaveCoordinateRequest } from '../../models/models';
 import { DraggableElementService } from '../../services/draggable-element.service';
-
 
 @Component({
   selector: 'app-draggable-element',
@@ -32,20 +31,18 @@ export class DraggableElementComponent implements OnInit {
   }
 
   @HostListener('document:mouseup', ['$event'])
-  onDragEnd(event: MouseEvent): void {
+  onDragEnd(_event?: MouseEvent): void {
     if (this.isDragging && this.draggedElement) {
       this.isDragging = false;
 
-      // Ottengo le coordinate dell'elemento trascinato come stringhe
       const topValue = this.draggedElement.style.top;
       const leftValue = this.draggedElement.style.left;
 
-      // Rimuovo "px" dai valori e converto in int per salvare su db
       const topNumeric = parseInt(topValue, 10);
       const leftNumeric = parseInt(leftValue, 10);
 
-      const coordinates = {
-        elementId: this.draggedElement.id,
+      const coordinates: SaveCoordinateRequest = {
+        elementId: Number(this.draggedElement.id),
         name: this.draggedElement.getAttribute('name'),
         x: leftNumeric,
         y: topNumeric,
@@ -62,25 +59,20 @@ export class DraggableElementComponent implements OnInit {
     this.draggedElement = event.target as HTMLElement;
   }
 
-  private saveCoordinates(coordinates: any): void {
+  private saveCoordinates(coordinates: SaveCoordinateRequest): void {
     this.draggableElementService.saveCoordinates(coordinates)
-      .subscribe(
-        (response) => {
-        },
-        (error) => {
+      .subscribe({
+        error: (error) => {
           console.log('Errore saveCoordinates:', error);
         }
-      );
+      });
   }
 
   private getCoordinatesById(elementId: number): void {
     this.draggableElementService.getCoordinatesById(elementId)
-      .subscribe(
-        (element) => {
+      .subscribe({
+        next: (element) => {
           if (element) {
-
-            console.log('Coordinate salvate:', element.elementId, 'top y' + element.y, 'left x' + element.x);
-
             const elementToPosition = document.getElementById(element.elementId.toString()) as HTMLElement;
 
             if (elementToPosition) {
@@ -89,16 +81,16 @@ export class DraggableElementComponent implements OnInit {
             }
           }
         },
-        (error) => {
+        error: (error) => {
           console.log('Errore getCoordinatesByName:', error);
         }
-      );
+      });
   }
 
   private getElements(): void {
     this.draggableElementService.getElements()
-      .subscribe(
-        (elements) => {
+      .subscribe({
+        next: (elements) => {
           this.elements = elements;
 
           elements.forEach((element: Elements) => {
@@ -107,9 +99,9 @@ export class DraggableElementComponent implements OnInit {
 
           this.loading = false;
         },
-        (error) => {
+        error: (error) => {
           console.log('Errore getElements:', error);
         }
-      );
+      });
   }
 }

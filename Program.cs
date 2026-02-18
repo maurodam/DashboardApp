@@ -7,6 +7,15 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddDbContext<DashboardAppDbContext>(options => options.UseSqlServer(builder.Configuration.GetConnectionString("DashboardAppConnectionString")));
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("SpaClient", policy =>
+    {
+        policy.WithOrigins("https://localhost:44424", "http://localhost:44424")
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
 
 var app = builder.Build();
 
@@ -18,13 +27,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseCors(builder =>
-{
-    builder.WithOrigins("http://localhost:44424")
-           .AllowAnyHeader()
-           .AllowAnyMethod()
-           .AllowAnyOrigin();
-});
+app.UseCors("SpaClient");
 app.UseStaticFiles();
 app.UseRouting();
 
@@ -33,6 +36,6 @@ app.MapControllerRoute(
     name: "default",
     pattern: "{controller}/{action=Index}/{id?}");
 
-app.MapFallbackToFile("index.html"); ;
+app.MapFallbackToFile("index.html");
 
 app.Run();

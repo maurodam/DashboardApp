@@ -1,8 +1,8 @@
-﻿using DashboardApp.Data;
+using DashboardApp.Data;
 using DashboardApp.Models;
+using DashboardApp.Models.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Xml.Linq;
 
 namespace DashboardAppAPI.Controllers
 {
@@ -11,82 +11,88 @@ namespace DashboardAppAPI.Controllers
     public class DraggableElementController : ControllerBase
     {
         private readonly DashboardAppDbContext _dashboardAppDbContext;
+        private readonly ILogger<DraggableElementController> _logger;
 
-        public DraggableElementController(DashboardAppDbContext dashboardAppDbContext)
+        public DraggableElementController(DashboardAppDbContext dashboardAppDbContext, ILogger<DraggableElementController> logger)
         {
             _dashboardAppDbContext = dashboardAppDbContext;
+            _logger = logger;
         }
 
         [HttpGet("GetElements")]
-        public IActionResult ElementCoordinate()
+        public async Task<ActionResult<IEnumerable<Elements>>> GetElements()
         {
-            var elements = _dashboardAppDbContext.Elements
-                    .OrderBy(o => o.Name)
-                    .ToList();
-
-            if (elements == null)
-            {
-                return NotFound($"Elementi non trovati.");
-            }
+            var elements = await _dashboardAppDbContext.Elements
+                .OrderBy(o => o.Name)
+                .ToListAsync();
 
             return Ok(elements);
         }
 
         [HttpGet("GetCoordinate")]
-        public IActionResult GetCoordinate(int elementId)
+        public async Task<ActionResult<ElementCoordinate>> GetCoordinate([FromQuery] int elementId)
         {
             try
             {
-                var element = _dashboardAppDbContext.ElementCoordinate
-                    .Where(w => w.ElementId == elementId)
-                    .OrderByDescending(o => o.Id)
-                    .FirstOrDefault();
+                var element = await _dashboardAppDbContext.ElementCoordinate
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(w => w.ElementId == elementId);
 
                 if (element == null)
                 {
-                    return NotFound($"Elemento non trovato.");
+                    return NotFound("Elemento non trovato.");
                 }
 
                 return Ok(element);
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Errore durante il recupero delle coordinate: {ex.Message}");
-                return StatusCode(500, "Errore interno del server");
+                _logger.LogError(ex, "Errore durante il recupero delle coordinate per elementId {ElementId}", elementId);
+                return Problem("Errore interno del server", statusCode: StatusCodes.Status500InternalServerError);
             }
         }
 
-
-
         [HttpPost("SaveCoordinate")]
-        public IActionResult SaveCoordinate(ElementCoordinate element)
+        public async Task<ActionResult<ElementCoordinate>> SaveCoordinate([FromBody] SaveCoordinateRequest request)
         {
+            if (!ModelState.IsValid)
+            {
+                return ValidationProblem(ModelState);
+            }
+
             try
             {
-                var existingElement = _dashboardAppDbContext.ElementCoordinate.FirstOrDefault(e => e.ElementId == element.ElementId);
+                var existingElement = await _dashboardAppDbContext.ElementCoordinate
+                    .FirstOrDefaultAsync(e => e.ElementId == request.ElementId);
 
                 if (existingElement == null)
                 {
-                    _dashboardAppDbContext.ElementCoordinate.Add(element);
+                    existingElement = new ElementCoordinate
+                    {
+                        ElementId = request.ElementId,
+                        Name = request.Name,
+                        X = request.X,
+                        Y = request.Y,
+                    };
+
+                    _dashboardAppDbContext.ElementCoordinate.Add(existingElement);
                 }
                 else
                 {
-                    // Aggiorna solo le proprietà necessarie
-                    existingElement.X = element.X;
-                    existingElement.Y = element.Y;
+                    existingElement.Name = request.Name;
+                    existingElement.X = request.X;
+                    existingElement.Y = request.Y;
                 }
 
-                _dashboardAppDbContext.SaveChanges();
+                await _dashboardAppDbContext.SaveChangesAsync();
 
-                return Ok(element);
+                return Ok(existingElement);
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Errore durante il salvataggio dell'elemento: {ex.Message}");
-                return StatusCode(500, "Errore interno del server");
+                _logger.LogError(ex, "Errore durante il salvataggio delle coordinate per elementId {ElementId}", request.ElementId);
+                return Problem("Errore interno del server", statusCode: StatusCodes.Status500InternalServerError);
             }
         }
-
-
     }
 }
