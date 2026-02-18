@@ -43,6 +43,9 @@ namespace DashboardApp.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ElementId")
+                        .IsUnique();
+
                     b.ToTable("ElementCoordinate");
                 });
 
@@ -60,6 +63,22 @@ namespace DashboardApp.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Elements");
+                });
+
+            modelBuilder.Entity("DashboardApp.Models.ElementCoordinate", b =>
+                {
+                    b.HasOne("DashboardApp.Models.Elements", "Element")
+                        .WithMany("Coordinates")
+                        .HasForeignKey("ElementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Element");
+                });
+
+            modelBuilder.Entity("DashboardApp.Models.Elements", b =>
+                {
+                    b.Navigation("Coordinates");
                 });
 #pragma warning restore 612, 618
         }
